@@ -1,8 +1,39 @@
 @use "./style/button.scss";
 
+// ── Design tokens ─────────────────────────────────────────────────────────────
+:root {
+    color-scheme: light;
+
+    --paper: #f4efe6;
+    --paper-2: #fbf8f1;
+    --paper-3: #ede6d9;
+
+    --ink: #17140e;
+    --ink-soft: #3a342a;
+    --muted: #746b5c;
+    --rule: #d9d1c0;
+    --rule-strong: #b9af9a;
+
+    --accent: #c8451b;
+    --accent-soft: #e4572e;
+    --green: #1f5c46;
+    --gold: #a9761b;
+    --danger: #b3261e;
+
+    --radius: 2px;
+
+    --font-display: "Libre Bodoni", Georgia, "Times New Roman", serif;
+    --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --shadow-paper: 10px 10px 0 rgba(23, 20, 14, 0.08);
+    --shadow-lift: 6px 6px 0 rgba(23, 20, 14, 0.14);
+}
+
+// ── Reset ────────────────────────────────────────────────────────────────────
 * {
-    margin: 0%;
-    padding: 0%;
+    margin: 0;
+    padding: 0;
     box-sizing: border-box;
 }
 
@@ -10,11 +41,247 @@ html,
 body,
 #root {
     width: 100%;
-    background-color: #161616;
-    color: whitesmoke;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+    min-height: 100%;
 }
 
-.highlight{
-    color: #d20d3b;
+body {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    position: relative;
+
+    // subtle print grain
+    &::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        opacity: 0.5;
+        mix-blend-mode: multiply;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.18'/%3E%3C/svg%3E");
+    }
+}
+
+#root {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.05;
+}
+
+h1 em,
+h2 em,
+h3 em {
+    font-style: italic;
+    color: var(--accent);
+}
+
+button, input, textarea, select {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: not-allowed;
+}
+
+a {
+    color: inherit;
+}
+
+::selection {
+    background: var(--accent);
+    color: var(--paper-2);
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+// ── Scrollbars ───────────────────────────────────────────────────────────────
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule-strong) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--rule-strong);
+    border-radius: 999px;
+
+    &:hover {
+        background: var(--muted);
+    }
+}
+
+// ── Shared primitives ────────────────────────────────────────────────────────
+.paper {
+    background: var(--paper-2);
+    border: 1px solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-paper);
+}
+
+.kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    width: fit-content;
+
+    &::before {
+        content: "";
+        width: 22px;
+        height: 1px;
+        background: var(--accent);
+        flex-shrink: 0;
+    }
+}
+
+// ── Brand ───────────────────────────────────────────────────────────────────
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    text-decoration: none;
+    width: fit-content;
+
+    &__mark {
+        width: 32px;
+        height: 32px;
+        display: grid;
+        place-items: center;
+        background: var(--ink);
+        color: var(--paper);
+        font-family: var(--font-display);
+        font-size: 0.8rem;
+        letter-spacing: 0.03em;
+        flex-shrink: 0;
+    }
+
+    &__name {
+        font-family: var(--font-display);
+        font-size: 1.3rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+
+        em {
+            font-style: italic;
+            color: var(--accent);
+        }
+    }
+
+    &--compact {
+        .brand__mark {
+            width: 28px;
+            height: 28px;
+            font-size: 0.7rem;
+        }
+
+        .brand__name {
+            font-size: 1.05rem;
+        }
+    }
+}
+
+// ── Loader ──────────────────────────────────────────────────────────────────
+.loading-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2rem;
+    background: var(--paper);
+
+    p {
+        font-family: var(--font-mono);
+        font-size: 0.64rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--muted);
+    }
+}
+
+.loader {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+
+    &__ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 1px solid var(--rule-strong);
+        border-top-color: var(--accent);
+        animation: spin 1.2s linear infinite;
+
+        &:nth-child(2) {
+            inset: 8px;
+            border-color: var(--rule);
+            border-bottom-color: var(--ink);
+            animation-duration: 1.8s;
+            animation-direction: reverse;
+        }
+    }
+
+    &__core {
+        width: 6px;
+        height: 6px;
+        background: var(--accent);
+        animation: blink 1.4s steps(2, start) infinite;
+    }
+}
+
+// ── Keyframes ───────────────────────────────────────────────────────────────
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes blink {
+    50% { opacity: 0; }
+}
+
+@keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+}
+
+// ── Motion preferences ─────────────────────────────────────────────────────
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
