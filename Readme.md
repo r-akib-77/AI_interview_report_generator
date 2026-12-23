@@ -1,222 +1,188 @@
+<div align="center">
+
 # InterviewAI
 
-A local-first web application that is being prepared to become a **Demo Identity Provider**, with a Gemini-powered interview preparation workspace as its current application experience.
+**Local-first interview prep, powered by your own Gemini key.**
 
-Everything runs on the developer's machine: no cloud database, no external user store, and each installation manages its own Gemini API key.
+Paste a role, drop a resume, and get a tailored question bank, a skill-gap read and a day-by-day prep plan - all running on your machine.
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React 19](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
+![Express 5](https://img.shields.io/badge/Express_5-000000?logo=express&logoColor=white)
+![Vite 7](https://img.shields.io/badge/Vite_7-646CFF?logo=vite&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-F4EFE6)
+
+[Quick start](#quick-start) · [Documentation](./DOCUMENTATION.md) · [API](#api-reference) · [Contributing](./CONTRIBUTING.md)
+
+</div>
 
 ---
 
-## Current features
+## Preview
 
-- Owner-provided login credentials (no public registration by default).
-- Cookie-based JWT sessions with protected frontend routes and protected backend endpoints.
-- A dedicated Gemini API key section: enter, show/hide, validate, save, replace and remove a key.
-- Real Gemini key validation with specific error messages (invalid key, revoked key, quota, rate limit, model unavailable, service unavailable, network failure).
-- AI interview report generation from a resume PDF and/or self description plus a job description.
-- Saved report history, per-user access, and tailored resume PDF downloads.
-- Local JSON persistence - no database required.
+| Sign in | Dashboard |
+| :---: | :---: |
+| ![Login page](docs/screenshots/login-page.png) | ![Dashboard with Gemini key section](docs/screenshots/dashboard-with-report.png) |
+
+| Gemini key error handling | Interview report |
+| :---: | :---: |
+| ![Invalid Gemini key](docs/screenshots/gemini-key-error.png) | ![Interview report](docs/screenshots/interview-report-technical.png) |
+
+More screens (empty dashboard, registration, road map) are in [DOCUMENTATION.md](./DOCUMENTATION.md#19-ui-gallery-and-screenshots).
+
+## Why InterviewAI
+
+- **Local-first** - no database, no cloud user store, no Docker. State lives in `Backend/.data`.
+- **Private by design** - your Gemini key is stored on the backend only and is never returned by the API.
+- **Bring your own key** - configure it in the UI, validate it against the real Gemini API, replace it any time.
+- **Owner-gated access** - the project owner hands out the login; public registration is off by default.
+- **Real error handling** - invalid, revoked, quota, rate limit, model and network failures each get a clear message.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client["Frontend - React 19 + Vite - localhost:5173"]
+        Pages["Pages: Login, Register, Home, Interview"]
+        Contexts["Contexts: Auth, Interview"]
+        Services["API services (axios)"]
+        Pages --> Contexts --> Services
+    end
+
+    subgraph Server["Backend - Express 5 + TypeScript - 127.0.0.1:3000"]
+        MW["authUser · zod validation · rate limit · upload"]
+        Auth["/api/auth"]
+        Gemini["/api/gemini"]
+        Interview["/api/interview"]
+        GeminiSvc["gemini.service"]
+        AISvc["ai.service"]
+        Store["JsonStore - Backend/.data"]
+        MW --> Auth
+        MW --> Gemini
+        MW --> Interview
+        Gemini --> GeminiSvc
+        Interview --> AISvc --> GeminiSvc
+        Auth --> Store
+        Gemini --> Store
+        Interview --> Store
+    end
+
+    Services -- "HTTP JSON + session cookie" --> MW
+    GeminiSvc -- "HTTPS" --> GoogleGemini["Google Gemini API"]
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant F as Frontend
+    participant B as Backend
+    participant G as Gemini API
+
+    U->>F: Enter owner-provided credentials
+    F->>B: POST /api/auth/login
+    B-->>F: Set-Cookie JWT (HttpOnly, SameSite=Lax)
+    F-->>U: Dashboard
+    U->>F: Paste Gemini API key
+    F->>B: PUT /api/gemini/key
+    B->>G: Validate key (models.get)
+    alt Key valid
+        B-->>F: 200 - key saved locally (masked in response)
+        F-->>U: Success status
+        U->>F: Generate interview report
+        F->>B: POST /api/interview (multipart)
+        B->>G: Generate structured report
+        B-->>F: Saved report
+    else Invalid, revoked, quota, rate limit or outage
+        G-->>B: API error
+        B-->>F: 422 - specific message + code
+        F-->>U: Clear error message
+    end
+```
 
 ## Tech stack
 
 | Layer | Technology |
-|---|---|
+| --- | --- |
 | Frontend | React 19, Vite 7, TypeScript, React Router 7, axios, Sass |
-| Backend | Node.js, Express 5, TypeScript (compiled to CommonJS) |
+| Backend | Node.js, Express 5, TypeScript (CommonJS output) |
 | AI | Google Gemini via `@google/genai` |
-| PDF | `pdf-parse` (resume input), Puppeteer (resume output) |
-| Storage | Local JSON files under `Backend/.data` |
+| PDF | `pdf-parse` (input), Puppeteer (output) |
+| Storage | JSON files in `Backend/.data` - no database |
 
-## Architecture
+## Quick start
 
-```
-Frontend (React, :5173)                     Backend (Express, :3000)
-┌──────────────────────────┐  HTTP/JSON   ┌────────────────────────────────┐
-│ src/lib/api.ts           │ ───────────► │ /api/auth    (login, session)  │
-│ features/auth            │  cookie auth │ /api/gemini  (key management)  │
-│ features/gemini          │ ◄─────────── │ /api/interview (AI features)  │
-│ features/interview       │   JSON/PDF   │                                │
-└──────────────────────────┘              └───────────────┬────────────────┘
-                                                          │
-                                                          ▼
-                                          Backend/.data (gitignored JSON)
-                                          secrets.json · reports.json · users.json
-                                                          │
-                                                          ▼
-                                                    Gemini API
-```
-
-- **Authentication**: the owner credential comes from `AUTH_USERNAME` + `AUTH_PASSWORD_HASH` (bcrypt). A successful login signs a JWT stored in an `httpOnly` cookie. The backend verifies it on every protected route.
-- **Gemini key**: sent only to the protected backend, validated against the real API, then stored locally. API responses only ever contain a masked value.
-- **Reports**: stored per user in the local JSON store and served through the same REST endpoints the frontend already uses.
-
-## Project structure
-
-```
-AI_interview_report_generator/
-├── Backend/
-│   ├── server.ts                 # entry point (binds 127.0.0.1:3000 by default)
-│   ├── scripts/hash-password.ts   # bcrypt hash generator for AUTH_PASSWORD_HASH
-│   ├── src/
-│   │   ├── app.ts                # express app, CORS, middleware, routes
-│   │   ├── config/env.ts         # validated environment configuration
-│   │   ├── controllers/          # auth, gemini, interview
-│   │   ├── middlewares/          # auth, upload, validation, errors, rate limit
-│   │   ├── routes/               # /api/auth, /api/gemini, /api/interview
-│   │   ├── services/             # Gemini client + AI report/resume logic
-│   │   ├── store/                # JSON file stores (secrets, reports, users)
-│   │   └── validation/           # zod request schemas
-│   ├── tests/                    # Vitest + Supertest suite
-│   └── .env.example
-├── Frontend/
-│   ├── src/
-│   │   ├── lib/api.ts            # shared axios client (VITE_API_URL)
-│   │   └── features/            # auth, gemini, interview
-│   ├── .env.example
-│   └── index.html
-└── Readme.md
-```
-
-## Prerequisites
-
-- Node.js 20+ and npm
-- A Gemini API key (Google AI Studio) for the AI features
-- No database, Docker, or cloud account is required
-
-## Installation
+**Prerequisites:** Node.js 20+ and npm. A Gemini API key is needed for the AI features.
 
 ```bash
+# 1. Clone
 git clone https://github.com/r-akib-77/AI_interview_report_generator.git
 cd AI_interview_report_generator
 
-cd Backend
-npm install
+# 2. Install
+cd Backend && npm install
+cd ../Frontend && npm install
 
-cd ../Frontend
-npm install
-```
-
-## Configuration
-
-### Backend (`Backend/.env`)
-
-Copy the example file and fill it in:
-
-```bash
-cd Backend
+# 3. Configure the backend
+cd ../Backend
 cp .env.example .env
-```
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `PORT` | no | `3000` | Backend port |
-| `HOST` | no | `127.0.0.1` | Bind address; loopback keeps the API off your network |
-| `CLIENT_ORIGIN` | no | `http://localhost:5173` | Allowed CORS origin (your frontend URL) |
-| `JWT_SECRET` | **yes** | - | Long random string used to sign session tokens |
-| `AUTH_USERNAME` | **yes** | - | Login identifier you hand out to authorized users |
-| `AUTH_PASSWORD_HASH` | **yes** | - | bcrypt hash of the password you hand out |
-| `ALLOW_REGISTRATION` | no | `false` | Enables public self-registration |
-| `GEMINI_API_KEY` | no | - | Optional Gemini key override (normally configured in the UI) |
-| `GEMINI_MODEL` | no | `gemini-3-flash-preview` | Gemini model used for reports/resumes |
-| `DATA_DIR` | no | `Backend/.data` | Where local JSON state is stored |
-
-Generate the password hash (never commit the plaintext password or the hash):
-
-```bash
 npm run hash-password -- "the password you hand out"
+# put the hash in AUTH_PASSWORD_HASH, set AUTH_USERNAME and JWT_SECRET
+
+# 4. Run (two terminals)
+npm run dev              # Backend - http://127.0.0.1:3000
+cd ../Frontend
+npm run dev              # Frontend - http://localhost:5173
 ```
 
-Paste the output into `AUTH_PASSWORD_HASH`. The login page sends its identifier field as the username, so `AUTH_USERNAME` can be a plain username or an email address.
+Open http://localhost:5173 and sign in.
 
-### Frontend (`Frontend/.env`)
+### Demo login
 
-```bash
-cd Frontend
-cp .env.example .env
+This local checkout ships with a generated demo credential in `Backend/.env` (gitignored):
+
+```text
+username: demo-341782@interviewai.local
+password: qw97LnZoansx
 ```
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `VITE_API_URL` | no | `http://localhost:3000` | Base URL of the backend API |
+A fresh clone has no `.env`, so generate your own hash with `npm run hash-password -- "..."`. Change the demo password before exposing the app beyond your machine.
 
-Only non-secret values may live in the frontend environment - never put a Gemini key there.
-
-## Running locally
-
-Terminal 1 - backend:
-
-```bash
-cd Backend
-npm run dev
-```
-
-Terminal 2 - frontend:
-
-```bash
-cd Frontend
-npm run dev
-```
-
-Open http://localhost:5173.
-
-## Logging in
-
-1. Open http://localhost:5173 - you are redirected to the login page.
-2. Enter the username and password provided by the project owner (`AUTH_USERNAME` and the plaintext password whose bcrypt hash is in `AUTH_PASSWORD_HASH`).
-3. After a successful login you land on the dashboard.
-
-Public registration is disabled by default. If `ALLOW_REGISTRATION=true`, the existing register page creates additional local users stored in `Backend/.data/users.json`.
-
-## Configuring the Gemini API key
+## Configuring Gemini
 
 1. Sign in and find the **Gemini API key** section on the dashboard.
-2. Paste a key from Google AI Studio, optionally use **Show/Hide** to check it.
-3. Click **Save & validate** - the backend performs a real request against the Gemini API and only stores the key if it works.
-4. Use **Validate saved key** to re-check it later, or **Remove** to delete it.
+2. Paste a key from [Google AI Studio](https://aistudio.google.com/), optionally toggle **Show/Hide**.
+3. Click **Save & validate** - the backend checks it against Gemini before storing it.
+4. Use **Validate saved key** to re-check it, or **Remove** to delete it.
 
-Where the key is stored:
-
-- `Backend/.data/secrets.json` (gitignored, written with restrictive permissions where the OS supports it).
-- It is never written into `.env`, never returned by an API (only `••••••••1234`), and never shipped to the frontend bundle.
-- `GEMINI_API_KEY` in the backend environment overrides the stored key if you prefer that workflow.
-
-Gemini errors are mapped to specific messages:
-
-| Situation | Message / code |
-|---|---|
-| Invalid key | "Invalid Gemini API key..." (`INVALID_KEY`) |
-| Revoked/restricted key, API disabled | Key rejected (`KEY_REVOKED`) |
-| Quota exhausted | Quota exceeded (`QUOTA_EXCEEDED`) |
-| Too many requests | Rate limited (`RATE_LIMITED`) |
-| Model unavailable | Configured model not available (`MODEL_UNAVAILABLE`) |
-| Gemini outage | Service unavailable (`SERVICE_UNAVAILABLE`) |
-| Offline/DNS failure | Could not reach Gemini (`NETWORK_ERROR`) |
+The key is stored in `Backend/.data/secrets.json` (gitignored, `0600` where supported) and is never sent to the frontend or written to `.env`. `GEMINI_API_KEY` in the backend environment overrides it if you prefer.
 
 ## API reference
 
-All routes are under the backend base URL. Protected routes require the session cookie.
+Base URL `http://localhost:3000`. Protected routes need the session cookie.
 
 | Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| POST | `/api/auth/register` | public | Register a user (403 unless `ALLOW_REGISTRATION=true`) |
-| POST | `/api/auth/login` | public | Body `{ email, password }` - `email` is the username/email identifier |
-| GET | `/api/auth/logout` | public | Clear the session cookie |
+| --- | --- | :---: | --- |
+| POST | `/api/auth/register` | - | Register (403 unless `ALLOW_REGISTRATION=true`) |
+| POST | `/api/auth/login` | - | Body `{ email, password }` |
+| GET | `/api/auth/logout` | - | Clear the session cookie |
 | GET | `/api/auth/get-me` | yes | Current user |
-| GET | `/api/gemini/status` | yes | `{ configured, source, maskedKey, lastValidatedAt, lastStatus, model }` |
-| PUT | `/api/gemini/key` | yes | Body `{ apiKey }` - validate, then save |
+| GET | `/api/gemini/status` | yes | Key status (masked) |
+| PUT | `/api/gemini/key` | yes | Validate and save a key |
 | POST | `/api/gemini/validate` | yes | Re-validate the stored key |
 | DELETE | `/api/gemini/key` | yes | Remove the stored key |
-| POST | `/api/interview/` | yes | Multipart: `resume` (PDF, max 3 MB), `jobDescription`, `selfDescription` |
-| GET | `/api/interview/` | yes | List the current user's reports |
+| POST | `/api/interview/` | yes | Multipart: `resume` (PDF <= 3 MB), `jobDescription`, `selfDescription` |
+| GET | `/api/interview/` | yes | List the user's reports |
 | GET | `/api/interview/report/:interviewId` | yes | One report (owner only) |
-| POST | `/api/interview/resume/pdf/:interviewReportId` | yes | Download a tailored resume PDF (owner only) |
+| POST | `/api/interview/resume/pdf/:interviewReportId` | yes | Tailored resume PDF (owner only) |
 
-Errors use `{ message, code? }`; validation errors also include `issues`.
+Errors: `{ "message": "...", "code": "..." }`; validation errors also include `issues`.
 
 ## Testing
 
 ```bash
 cd Backend
-npm test          # Vitest + Supertest (25 tests)
+npm test          # 25 Vitest + Supertest tests
 npm run typecheck
 npm run build
 
@@ -225,34 +191,40 @@ npm run lint
 npm run build
 ```
 
-The suite covers login/session/logout, registration gating, request validation, upload limits and file types, report ownership (IDOR), Gemini key save/validate/remove with masked responses, and the Gemini error taxonomy. Live Gemini validation was also exercised end-to-end with an invalid key; a valid key is required to test the success path against the real service.
+## Project structure
 
-## Troubleshooting
-
-- **Backend exits with `[config] Missing required environment variable`** - create `Backend/.env` from `.env.example` and fill in `JWT_SECRET`, `AUTH_USERNAME`, `AUTH_PASSWORD_HASH`.
-- **Login always fails** - confirm the hash was generated from the exact password: `npm run hash-password -- "your password"`, and that `AUTH_USERNAME` matches what you type.
-- **CORS error in the browser** - `CLIENT_ORIGIN` must exactly match the frontend URL (including port).
-- **`Cannot reach the backend`** - start the backend and check `VITE_API_URL`.
-- **Gemini says invalid key** - the key was rejected by Google; verify it in Google AI Studio. A 403 often means the key is restricted or the Generative Language API is disabled.
-- **Quota/rate limit** - check your Gemini quota and wait before retrying.
-- **Resume PDF generation fails** - Puppeteer needs a Chrome download; ensure it can install/download on first use.
-- **Port already in use** - change `PORT` (backend) or run Vite with another port (then update `CLIENT_ORIGIN` and `VITE_API_URL` accordingly).
+```text
+AI_interview_report_generator/
+├── Backend/
+│   ├── server.ts               # entry point
+│   ├── scripts/                # password hash generator
+│   ├── src/
+│   │   ├── config/             # validated environment
+│   │   ├── controllers/        # auth, gemini, interview
+│   │   ├── middlewares/        # auth, validation, upload, errors, rate limit
+│   │   ├── routes/             # /api/auth, /api/gemini, /api/interview
+│   │   ├── services/           # Gemini + AI report/resume logic
+│   │   ├── store/              # local JSON stores
+│   │   └── validation/         # zod schemas
+│   └── tests/
+├── Frontend/
+│   └── src/
+│       ├── lib/api.ts          # shared axios client
+│       └── features/           # auth, gemini, interview
+├── docs/screenshots/
+├── DOCUMENTATION.md
+└── Readme.md
+```
 
 ## Demo Identity Provider
 
 This project will provide a Demo Identity Provider experience. Documentation explaining the IdP setup, integration, configuration, and usage will be added in a future update.
 
-## Security notes
-
-- Secrets stay server-side: Gemini keys are stored locally and masked in every response.
-- Session cookies are `httpOnly`, `SameSite=Lax`, and `Secure` in production.
-- The backend binds to `127.0.0.1` by default and only allows the configured frontend origin.
-- Auth and AI endpoints are rate-limited; request bodies and IDs are validated with zod.
-- `Backend/.data`, `.env` files, `node_modules` and build output are gitignored.
+The full architecture, flows, environment reference and troubleshooting guide live in [DOCUMENTATION.md](./DOCUMENTATION.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md).
+See [CONTRIBUTING.md](./CONTRIBUTING.md). Please never commit `.env` files, API keys or `Backend/.data`.
 
 ## License
 
