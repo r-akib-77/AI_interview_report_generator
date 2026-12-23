@@ -102,13 +102,17 @@ sequenceDiagram
 
 ## Tech stack
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | React 19, Vite 7, TypeScript, React Router 7, axios, Sass |
-| Backend | Node.js, Express 5, TypeScript (CommonJS output) |
-| AI | Google Gemini via `@google/genai` |
-| PDF | `pdf-parse` (input), Puppeteer (output) |
-| Storage | JSON files in `Backend/.data` - no database |
+| Layer | Technology | Role in this project |
+| --- | --- | --- |
+| Frontend | React 19 · Vite 7 · TypeScript | SPA with strict typing and fast HMR |
+| Frontend | React Router 7 · axios · Sass | Protected routes, one shared API client, token-driven editorial UI |
+| Backend | Node.js · Express 5 · TypeScript | REST API on `127.0.0.1:3000`, compiled to CommonJS |
+| Backend | zod · multer · jsonwebtoken · bcryptjs | Request validation, PDF uploads, JWT cookie sessions, password hashing |
+| AI | Google Gemini via `@google/genai` | Key validation, interview reports, resume HTML |
+| PDF | `pdf-parse` · Puppeteer | Resume text extraction and resume PDF rendering |
+| Storage | JSON files in `Backend/.data` | Secrets, reports and optional users - no database |
+| Testing | Vitest · Supertest | 25 backend tests across auth, Gemini and interview APIs |
+| Tooling | tsx · ESLint 9 · typescript-eslint | Dev server, linting and type checks |
 
 ## Quick start
 
@@ -218,14 +222,40 @@ AI_interview_report_generator/
 
 ## Demo Identity Provider
 
+This project is being prepared as a **Demo Identity Provider** - a locally hosted identity experience for developers who want to run everything on their own machine.
+
+The intended workflow:
+
+1. The project owner provides a login username and password.
+2. The developer clones the repository and installs dependencies.
+3. They configure the environment and start the backend and frontend locally.
+4. They sign in through the existing login page.
+5. They configure their own Gemini API key.
+6. They use the locally running application.
+
 This project will provide a Demo Identity Provider experience. Documentation explaining the IdP setup, integration, configuration, and usage will be added in a future update.
 
-The full architecture, flows, environment reference and troubleshooting guide live in [DOCUMENTATION.md](./DOCUMENTATION.md).
+> **Current status:** the authentication gate, owner-provided credentials, optional local users and the Gemini key configuration are implemented. Full IdP functionality is not - its requirements will be defined in a later phase.
 
 ## Contributing
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md). Please never commit `.env` files, API keys or `Backend/.data`.
+Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request.
+
+- Never commit `.env` files, API keys or `Backend/.data`.
+- Keep the existing frontend design intact.
+- Run `npm test` (backend) and `npm run lint && npm run build` (frontend) before submitting.
 
 ## License
 
-MIT - see [LICENSE](./LICENSE).
+Released under the [MIT License](./LICENSE).
+
+## Contact
+
+- **Portfolio**: [noobrakib.dpdns.org](https://noobrakib.dpdns.org/)
+- **Maintainer**: [r-akib-77](https://github.com/r-akib-77)
+- **Issues & feature requests**: [GitHub Issues](https://github.com/r-akib-77/AI_interview_report_generator/issues)
+- **Full documentation**: [DOCUMENTATION.md](./DOCUMENTATION.md)
+
+---
+
+<p align="center">InterviewAI &middot; © 2026 InterviewAI contributors &middot; MIT licensed</p>
