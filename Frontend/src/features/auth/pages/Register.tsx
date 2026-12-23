@@ -10,12 +10,15 @@ const Register = () => {
     const [ email, setEmail ] = useState("")
     const [ password, setPassword ] = useState("")
 
-    const { loading, handleRegister } = useAuth()
+    const { loading, error, handleRegister } = useAuth()
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-        await handleRegister({ username, email, password })
-        navigate("/")
+        const success = await handleRegister({ username, email, password })
+
+        if (success) {
+            navigate("/")
+        }
     }
 
     return (
@@ -40,7 +43,7 @@ const Register = () => {
                     <header className="auth-card__header">
                         <span className="kicker">Subscribe</span>
                         <h2 id="register-title">Create your account</h2>
-                        <p>Start practicing smarter in under a minute.</p>
+                        <p>Registration may be disabled on this installation.</p>
                     </header>
 
                     <form onSubmit={handleSubmit}>
@@ -83,6 +86,8 @@ const Register = () => {
                                 required
                             />
                         </div>
+
+                        {error && <p className="form-message form-message--error" role="alert">{error}</p>}
 
                         <button className="button primary-button" type="submit" disabled={loading}>
                             {loading ? "Creating account..." : "Create account"}

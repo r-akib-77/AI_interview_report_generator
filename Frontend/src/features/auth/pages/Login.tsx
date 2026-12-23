@@ -5,15 +5,18 @@ import { useAuth } from "../hooks/useAuth"
 import Brand from "../../../components/Brand"
 
 const Login = () => {
-    const { loading, handleLogin } = useAuth()
+    const { loading, error, handleLogin } = useAuth()
     const navigate = useNavigate()
     const [ email, setEmail ] = useState("")
     const [ password, setPassword ] = useState("")
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-        await handleLogin({ email, password })
-        navigate("/")
+        const success = await handleLogin({ email, password })
+
+        if (success) {
+            navigate("/")
+        }
     }
 
     return (
@@ -38,7 +41,7 @@ const Login = () => {
                     <header className="auth-card__header">
                         <span className="kicker">Subscribers</span>
                         <h2 id="login-title">Welcome back</h2>
-                        <p>Sign in to keep building your interview edge.</p>
+                        <p>Sign in with the credentials provided by the project owner.</p>
                     </header>
 
                     <form onSubmit={handleSubmit}>
@@ -47,8 +50,8 @@ const Login = () => {
                             <input
                                 id="email"
                                 name="email"
-                                type="email"
-                                autoComplete="email"
+                                type="text"
+                                autoComplete="username"
                                 placeholder="you@example.com"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
@@ -68,6 +71,8 @@ const Login = () => {
                                 required
                             />
                         </div>
+
+                        {error && <p className="form-message form-message--error" role="alert">{error}</p>}
 
                         <button className="button primary-button" type="submit" disabled={loading}>
                             {loading ? "Signing in..." : "Sign in"}

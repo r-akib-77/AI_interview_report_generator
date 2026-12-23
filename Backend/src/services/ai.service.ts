@@ -1,24 +1,10 @@
-import type { GoogleGenAI } from "@google/genai" with { "resolution-mode": "import" }
 import { z } from "zod"
 import { zodToJsonSchema } from "zod-to-json-schema"
 import puppeteer from "puppeteer"
-
-let aiClient: GoogleGenAI | null = null
-
-async function getAiClient(): Promise<GoogleGenAI> {
-    if (!aiClient) {
-        const apiKey = process.env.GOOGLE_GENAI_API_KEY
-
-        if (!apiKey) {
-            throw new Error("GOOGLE_GENAI_API_KEY is not defined")
-        }
-
-        const { GoogleGenAI } = await import("@google/genai")
-        aiClient = new GoogleGenAI({ apiKey })
-    }
-
-    return aiClient
-}
+import { env } from "../config/env"
+import { getGeminiKey } from "../store/secretStore"
+import { createGeminiClient, mapGeminiError } from "./gemini.service"
+import { AppError } from "../utils/AppError"
 
 const interviewReportSchema = z.object({
     matchScore: z.number().describe("A score between 0 and 100 indicating how well the candidate's profile matches the job describe"),
@@ -46,6 +32,41 @@ const interviewReportSchema = z.object({
 
 export type InterviewReportAiOutput = z.infer<typeof interviewReportSchema>
 
+/**
+ * Calls Gemini with the locally configured key and parses a structured JSON response.
+ */
+async function generateStructuredContent<T>(schema: z.ZodType<T>, prompt: string): Promise<T> {
+    const apiKey = await getGeminiKey()
+
+    if (!apiKey) {
+        throw new AppError(400, "No Gemini API key is configured. Add one in the Gemini API key section.", "GEMINI_KEY_MISSING")
+    }
+
+    try {
+        const ai = await createGeminiClient(apiKey)
+
+        const response = await ai.models.generateContent({
+            model: env.geminiModel,
+            contents: prompt,
+            config: {
+                responseMimeType: "application/json",
+                responseSchema: zodToJsonSchema(schema),
+            },
+        })
+
+        if (!response.text) {
+            throw new AppError(502, "The Gemini model returned an empty response.", "GEMINI_EMPTY_RESPONSE")
+        }
+
+        return JSON.parse(response.text) as T
+    } catch (error) {
+        if (error instanceof AppError) throw error
+
+        const mapped = mapGeminiError(error)
+        throw new AppError(502, mapped.message, mapped.code)
+    }
+}
+
 interface GenerateInterviewReportInput {
     resume: string
     selfDescription: string
@@ -59,20 +80,7 @@ export async function generateInterviewReport({ resume, selfDescription, jobDesc
                         Job Description: ${jobDescription}
 `
 
-    const response = await (await getAiClient()).models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json",
-            responseSchema: zodToJsonSchema(interviewReportSchema),
-        },
-    })
-
-    if (!response.text) {
-        throw new Error("The AI model returned an empty response")
-    }
-
-    return JSON.parse(response.text) as InterviewReportAiOutput
+    return generateStructuredContent(interviewReportSchema, prompt)
 }
 
 async function generatePdfFromHtml(htmlContent: string): Promise<Uint8Array> {
@@ -80,6 +88,8 @@ async function generatePdfFromHtml(htmlContent: string): Promise<Uint8Array> {
 
     try {
         const page = await browser.newPage()
+        // The HTML comes from a model: never execute its scripts.
+        await page.setJavaScriptEnabled(false)
         await page.setContent(htmlContent, { waitUntil: "networkidle0" })
 
         return await page.pdf({
@@ -120,20 +130,7 @@ export async function generateResumePdf({ resume, selfDescription, jobDescriptio
                         The resume should not be so lengthy, it should ideally be 1-2 pages long when converted to PDF. Focus on quality rather than quantity and make sure to include all the relevant information that can increase the candidate's chances of getting an interview call for the given job description.
                     `
 
-    const response = await (await getAiClient()).models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json",
-            responseSchema: zodToJsonSchema(resumePdfSchema),
-        },
-    })
-
-    if (!response.text) {
-        throw new Error("The AI model returned an empty response")
-    }
-
-    const jsonContent = JSON.parse(response.text) as z.infer<typeof resumePdfSchema>
+    const jsonContent = await generateStructuredContent(resumePdfSchema, prompt)
 
     return generatePdfFromHtml(jsonContent.html)
 }

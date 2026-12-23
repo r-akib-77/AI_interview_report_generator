@@ -1,7 +1,7 @@
 import { useState } from "react"
 import "../style/interview.scss"
 import { useInterview } from "../hooks/useInterview"
-import { useParams } from "react-router"
+import { Link, useParams } from "react-router"
 import Brand from "../../../components/Brand"
 import Loader from "../../../components/Loader"
 import { formatReportDate, scoreClass, scoreLabel } from "../../../utils/format"
@@ -67,11 +67,21 @@ const RoadMapDay = ({ day }: { day: PreparationDay }) => (
 
 const Interview = () => {
     const [ activeNav, setActiveNav ] = useState<NavId>("technical")
-    const { report, loading, getResumePdf } = useInterview()
+    const { report, loading, error, getResumePdf } = useInterview()
     const { interviewId } = useParams<{ interviewId: string }>()
 
-    if (loading || !report) {
+    if (loading) {
         return <Loader label='Loading your interview plan' />
+    }
+
+    if (error || !report) {
+        return (
+            <main className='loading-screen'>
+                <h1>Report unavailable</h1>
+                <p>{error ?? "This report could not be found."}</p>
+                <Link className='button primary-button' to='/'>Back to dashboard</Link>
+            </main>
+        )
     }
 
     return (

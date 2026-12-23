@@ -4,10 +4,11 @@ import "../style/home.scss"
 import { useInterview } from "../hooks/useInterview"
 import { useAuth } from "../../auth/hooks/useAuth"
 import Brand from "../../../components/Brand"
+import GeminiKeyPanel from "../../gemini/components/GeminiKeyPanel"
 import { formatReportDate, scoreClass } from "../../../utils/format"
 
 const Home = () => {
-    const { loading, generateReport, reports } = useInterview()
+    const { loading, error, generateReport, reports } = useInterview()
     const { user, handleLogout } = useAuth()
     const [ jobDescription, setJobDescription ] = useState("")
     const [ selfDescription, setSelfDescription ] = useState("")
@@ -61,6 +62,8 @@ const Home = () => {
                     <span className='hero__note'>No. 01 &mdash; Preparation desk</span>
                 </div>
             </section>
+
+            <GeminiKeyPanel />
 
             <div className='interview-card paper'>
                 <div className='interview-card__body'>
@@ -155,6 +158,8 @@ const Home = () => {
                     </button>
                 </div>
             </div>
+
+            {error && <p className='form-message form-message--error' role='alert'>{error}</p>}
 
             {/* Recent Reports List */}
             <section className='recent-reports'>

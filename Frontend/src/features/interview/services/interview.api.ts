@@ -1,10 +1,5 @@
-import axios from "axios"
+import { api } from "../../../lib/api"
 import type { InterviewReportResponse, InterviewReportsResponse } from "../../../types"
-
-const api = axios.create({
-    baseURL: "http://localhost:3000",
-    withCredentials: true,
-})
 
 export interface GenerateReportInput {
     jobDescription: string

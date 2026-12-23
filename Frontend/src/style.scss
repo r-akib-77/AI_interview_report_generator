@@ -260,6 +260,31 @@ a {
     }
 }
 
+// ── Inline form feedback ───────────────────────────────────────────────────
+.form-message {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1.5;
+    padding: 0.5rem 0.7rem;
+    border-left: 2px solid;
+    width: fit-content;
+    max-width: 100%;
+
+    &--error {
+        color: var(--danger);
+        border-color: var(--danger);
+        background: rgba(179, 38, 30, 0.06);
+    }
+
+    &--success {
+        color: var(--green);
+        border-color: var(--green);
+        background: rgba(31, 92, 70, 0.06);
+    }
+}
+
 // ── Keyframes ───────────────────────────────────────────────────────────────
 @keyframes spin {
     to { transform: rotate(360deg); }

@@ -1,10 +1,5 @@
-import axios from "axios"
+import { api } from "../../../lib/api"
 import type { AuthResponse } from "../../../types"
-
-const api = axios.create({
-    baseURL: "http://localhost:3000",
-    withCredentials: true,
-})
 
 export interface LoginPayload {
     email: string
@@ -17,38 +12,22 @@ export interface RegisterPayload {
     password: string
 }
 
-export async function register({ username, email, password }: RegisterPayload): Promise<AuthResponse | undefined> {
-    try {
-        const response = await api.post<AuthResponse>("/api/auth/register", { username, email, password })
-        return response.data
-    } catch (err) {
-        console.log(err)
-    }
+export async function register(payload: RegisterPayload): Promise<AuthResponse> {
+    const response = await api.post<AuthResponse>("/api/auth/register", payload)
+    return response.data
 }
 
-export async function login({ email, password }: LoginPayload): Promise<AuthResponse | undefined> {
-    try {
-        const response = await api.post<AuthResponse>("/api/auth/login", { email, password })
-        return response.data
-    } catch (err) {
-        console.log(err)
-    }
+export async function login(payload: LoginPayload): Promise<AuthResponse> {
+    const response = await api.post<AuthResponse>("/api/auth/login", payload)
+    return response.data
 }
 
-export async function logout(): Promise<{ message: string } | undefined> {
-    try {
-        const response = await api.get<{ message: string }>("/api/auth/logout")
-        return response.data
-    } catch (err) {
-        console.log(err)
-    }
+export async function logout(): Promise<{ message: string }> {
+    const response = await api.get<{ message: string }>("/api/auth/logout")
+    return response.data
 }
 
-export async function getMe(): Promise<AuthResponse | undefined> {
-    try {
-        const response = await api.get<AuthResponse>("/api/auth/get-me")
-        return response.data
-    } catch (err) {
-        console.log(err)
-    }
+export async function getMe(): Promise<AuthResponse> {
+    const response = await api.get<AuthResponse>("/api/auth/get-me")
+    return response.data
 }

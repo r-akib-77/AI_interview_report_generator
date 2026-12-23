@@ -1,11 +1,14 @@
-import "dotenv/config"
+import { env } from "./src/config/env"
 import app from "./src/app"
-import connectToDB from "./src/config/database"
 
-connectToDB()
-
-const PORT = 3000
-
-app.listen(PORT, () => {
-    console.log(`Server is running on port ${PORT}`)
+const server = app.listen(env.port, env.host, () => {
+    console.log(`API listening on http://${env.host}:${env.port}`)
+    console.log(`Allowed frontend origin: ${env.clientOrigin}`)
+    console.log(`Local data directory: ${env.dataDir}`)
 })
+
+for (const signal of [ "SIGINT", "SIGTERM" ] as const) {
+    process.on(signal, () => {
+        server.close(() => process.exit(0))
+    })
+}
